@@ -1,0 +1,130 @@
+/* ---------- Variables ---------- */
+:root {
+  --azul: #4a74a0;
+  --naranja: #e0a03c;
+  --gris: #b9b9b9;
+  --gris-claro: #d9d9d9;
+  --texto: #111;
+  --blanco: #fff;
+  --max: 1200px;
+  --pad: clamp(1rem, 5vw, 6rem);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: "Inter", "Open Sans", system-ui, sans-serif;
+  color: var(--texto);
+  background: var(--blanco);
+  padding-bottom: 80px; /* espacio para la nav inferior fija */
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  background: var(--gris); /* gris mientras no haya imagen */
+  object-fit: cover;
+}
+
+a { color: inherit; text-decoration: none; }
+
+/* ---------- Cabecera ---------- */
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem var(--pad);
+}
+.marca { display: flex; align-items: center; gap: 1rem; font-size: 1.2rem; }
+.marca__logo { width: 48px; height: 48px; border-radius: 50%; }
+
+.menu-btn {
+  background: none; border: 0; cursor: pointer;
+  display: grid; gap: 6px; width: 40px; padding: 4px;
+}
+.menu-btn span { height: 3px; background: var(--texto); }
+
+/* ---------- Hero (2 columnas) ---------- */
+.hero {
+  background: var(--azul);
+  color: var(--blanco);
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  align-items: center;
+  gap: 3rem;
+  padding: 3rem var(--pad);
+}
+.hero h1 { font-weight: 400; font-size: 2rem; margin-bottom: 0.4rem; }
+.hero p { line-height: 1.4; font-size: 1.1rem; }
+.hero__img { width: 100%; aspect-ratio: 19 / 10; }
+
+/* ---------- Contenido (2 columnas) ---------- */
+.contenido {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 2rem;
+  padding: 1.5rem 1rem 1.5rem 0;
+}
+
+/* Columna izquierda */
+.categorias {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  padding-left: 4rem;
+  align-items: start;
+}
+.flecha {
+  position: absolute; left: 0.5rem; top: 0;
+  width: 52px; height: 52px; border-radius: 50%;
+  border: 0; background: #333; color: var(--blanco);
+  font-size: 2rem; line-height: 1; cursor: pointer;
+}
+.categoria { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; text-align: center; }
+.categoria__circulo { width: 100%; max-width: 140px; aspect-ratio: 1; border-radius: 50%; }
+.categoria__titulo { font-size: 1.1rem; min-height: 2.6em; }
+.categoria__rect { width: 100%; aspect-ratio: 4 / 3; background: var(--gris-claro); }
+
+/* Columna derecha con línea naranja a la izquierda */
+.destacadas {
+  border-left: 4px solid var(--naranja);
+  padding-left: 1.5rem;
+}
+.destacadas h2 { font-weight: 400; font-size: 1.4rem; margin: 1.2rem 0 1.5rem; }
+.destacadas__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+.tarjeta > img:first-child { width: 100%; aspect-ratio: 1; }
+.tarjeta__rect { width: 100%; aspect-ratio: 3 / 1; margin-top: 0.5rem; background: var(--gris-claro); }
+
+/* ---------- Banner ---------- */
+.banner {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--naranja); color: var(--blanco);
+  font-size: 1.8rem;
+  margin: 1rem var(--pad) 2rem;
+  padding: 1.5rem 2.5rem;
+}
+.banner__flecha { font-size: 1.8rem; }
+
+/* ---------- Navegación inferior ---------- */
+.nav-inferior {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  display: flex; justify-content: space-around;
+  background: var(--blanco);
+  border-top: 1px solid #333;
+  padding: 0.5rem 0;
+}
+.nav-inferior a { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-size: 0.7rem; }
+.nav-inferior img { width: 42px; height: 42px; border-radius: 50%; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .hero, .contenido { grid-template-columns: 1fr; }
+  .destacadas { border-left: 0; border-top: 4px solid var(--naranja); padding: 0; margin: 0 1rem; }
+  .categorias { padding-left: 4rem; }
+}
+@media (max-width: 560px) {
+  .banner { font-size: 1.2rem; padding: 1rem 1.2rem; }
+  .categorias { grid-template-columns: repeat(3, minmax(90px, 1fr)); overflow-x: auto; }
+  .destacadas__grid { grid-template-columns: repeat(2, 1fr); }
+}
