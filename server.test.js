@@ -1,0 +1,75 @@
+const { test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const crearApp = require('./server')
+const datos = require('./datos')
+let servidor
+let pedir
+
+before(async () => {
+  servidor = crearApp(async () => datos).listen(0, '127.0.0.1')
+  await require('node:events').once(servidor, 'listening')
+  pedir = ruta => fetch('http://127.0.0.1:' + servidor.address().port + ruta)
+})
+after(() => servidor.close())
+
+test('Las cinco páginas se sirven sin scripts incrustados ni variables pendientes', async () => {
+  for (const ruta of ['/', '/recetas.html', '/receta/1', '/consejos.html', '/sobrenosotros.html']) {
+    const respuesta = await pedir(ruta)
+    assert.equal(respuesta.status, 200)
+    const texto = await respuesta.text()
+    assert.doesNotMatch(texto, /{{|<script(?! defer src="web.js">)|<!--|undefined/i)
+    assert.equal(texto.match(/<body\b/g).length, 1)
+    for (const [,src] of texto.matchAll(/src="([^"]+)"/g)) {
+      const url = new URL(src, new URL("/", respuesta.url))
+      assert.equal((await pedir(url.pathname)).status, 200, src)
+    }
+  }
+})
+
+test('Búsqueda por ingrediente sin tildes y filtros combinados', async () => {
+  const ruta = '/api/recetas?q=platano&categoria=Desayunos&etiqueta=Recetas%20f%C3%A1ciles'
+  assert.equal((await (await pedir(ruta)).json()).length, 1)
+  assert.deepEqual(await (await pedir(ruta + '&sin=Gluten')).json(), [])
+})
+
+test('Raciones, alérgenos y consejos relacionados', async () => {
+  const receta = await (await pedir('/api/recetas/1?raciones=3')).json()
+  assert.equal(receta.ingredientes[0].cantidad, 6)
+  assert.deepEqual(receta.alergenos, ['Huevo'])
+  assert.equal(receta.consejos.length, 2)
+  assert.equal((await (await pedir('/api/consejos?tema=Bienestar')).json()).length, 2)
+})
+
+test('Errores y archivos privados', async () => {
+  for (const ruta of ['/receta/90','/.env','/server.js','/.git/config']) {
+    assert.equal((await pedir(ruta)).status, 404)
+  }
+  assert.equal((await pedir('/receta/1?raciones=-1')).status, 400)
+  assert.doesNotMatch(await (await pedir('/recetas.html?q=%22%3E%3Cscript%3E')).text(), /<script>/)
+})
+
+test('Registro, perfil privado, cierre e inicio de sesión', async () => {
+  const base = 'http://127.0.0.1:' + servidor.address().port
+  const clave = 'Ejemplo-local-123'
+  const enviar = (ruta, password = clave, cookie = '') => fetch(base + ruta, {
+    method: 'POST', redirect: 'manual', headers: { cookie, origin: base },
+    body: new URLSearchParams({ email: 'demo@example.org', password })
+  })
+  const perfil = cookie => fetch(base + '/profile.html', { headers: { cookie }, redirect: 'manual' })
+  assert.equal((await perfil('')).headers.get('location'), '/login.html')
+  assert.equal((await enviar('/register', 'corta')).status, 400)
+  const alta = await enviar('/register')
+  assert.equal(alta.status, 303)
+  const cabecera = alta.headers.get('set-cookie')
+  assert.match(cabecera, /HttpOnly/)
+  const cookie = cabecera.split(';')[0]
+  assert.match(await (await perfil(cookie)).text(), /demo@example.org/)
+  assert.equal((await enviar('/register')).status, 409)
+  assert.equal((await enviar('/logout', clave, cookie)).status, 303)
+  assert.equal((await perfil(cookie)).status, 302)
+  assert.equal((await enviar('/login', 'clave-incorrecta')).status, 401)
+  const acceso = await enviar('/login')
+  assert.equal(acceso.status, 303)
+  assert.equal((await perfil(acceso.headers.get('set-cookie').split(';')[0])).status, 200)
+})
+

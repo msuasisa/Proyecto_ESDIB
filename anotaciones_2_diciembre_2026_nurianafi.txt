@@ -1,0 +1,32 @@
+2 de diciembre del 2026
+
+Hola. Soy Nuria. He montado la pagina base usando el Claude (Reciclando códigos de otros trabajos que hicimos / cosas que tome de apuntes en clase) hay cosas que obviamente se han de cambiar/modificar/revisar, pero como estructura base, ya estaría listo.
+
+COSAS A MODIFICAR/HACER
+
+- Cada plato ha de tener su apartado de receta (ej: tostada huevo) SOLO UNA
+- Cada articulo en el apartado de ''sobre nosotros'' y ''consejos'' ha de también tener su apartado (Le das click a alguna de las pastillas, te sale dicho articulo)
+- Menu hamburguesa (Las 3 rayas del lateral izquierdo)
+- Los archivos están sueltos (HTML y CSS) fuera de carpetas. Revisar el código para decirle que vamos a ponerlos provenientes de las carpetas correspondientes de cada tipo de código (Por ej: en platos y imágenes, he puesto carpetas diferentes, por eso funcionan bien)
+- HTML y CSS teléfono (CREO que esta, pero Nuria no lo ha revisado)
+- En el menú hamburguesa, añadir la opción de '' Añadir una receta '' o añadirlo en el apartado de '' Recetas''
+
+COSAS A REVISAR
+
+- Orden del código 
+- Imágenes OBVIAMENTE cambiarlas a las que vamos a poner (Las de ejemplo era para ver como interactuaba con el código)
+- Quitar algunas pastillas innecesarias (zona texto, botones interacción ''inicio, sobre nosotros...''
+
+COSAS A CAMBIAR (esto ya se hará a lo ultimo)
+
+- Colores (Se ven muy apagados)
+- Tipografias 
+- Iconos poner alta resolución
+- Interacciones con hover 
+- Estetica pagina (Fondo llamativo, posibilidad de añadir algún video...)
+
+
+
+COSAS EXTERIOR CODIGO
+
+- Explicarnos mejor gifhub (Kanban, Nuria no le funciona lo que hizo con miguel de la terminal main)

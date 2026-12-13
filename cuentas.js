@@ -1,0 +1,111 @@
+const express = require('express')
+const { randomBytes, scrypt, timingSafeEqual } = require('node:crypto')
+const derivar = require('node:util').promisify(scrypt)
+const pagina = require('./pagina')
+const { html } = require('./vistas')
+
+const aleatorio = () => randomBytes(32).toString('hex')
+const duracion = 2 * 60 * 60 * 1000
+
+async function calcular(clave, sal) {
+  return derivar(clave, sal, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
+}
+
+module.exports = function cuentas(db, produccion) {
+  const rutas = express.Router()
+  const usuarios = new Map()
+  const sesiones = new Map()
+  const intentos = new Map()
+  const opciones = { httpOnly: true, secure: produccion, sameSite: 'lax', path: '/' }
+  const cookie = produccion ? '__Host-ors' : 'ors'
+  const coleccion = db?.collection('usuarios')
+
+  function formulario(registro, mensaje = '') {
+    return pagina(registro ? 'register' : 'login', { mensaje })
+  }
+
+  rutas.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    const ahora = Date.now()
+    for (const [id, sesion] of sesiones) {
+      if (sesion.fin <= ahora) sesiones.delete(id)
+    }
+    const token = (req.headers.cookie || '').split(/; */).find(c => c.startsWith(cookie + '='))
+    req.token = token?.slice(cookie.length + 1)
+    req.correo = sesiones.get(req.token)?.correo
+    if (req.method === 'POST' && (req.get('sec-fetch-site') === 'cross-site'
+      || (req.get('origin') && req.get('origin') !== (produccion ? 'https://' : 'http://') + req.get('host')))) {
+      return res.sendStatus(403)
+    }
+    next()
+  })
+
+  rutas.get(['/login.html', '/register.html'], (req, res) => {
+    if (req.correo) return res.redirect('/profile.html')
+    res.send(formulario(req.path === '/register.html'))
+  })
+
+  rutas.get('/profile.html', (req, res) => {
+    if (!req.correo) return res.redirect('/login.html')
+    res.send(pagina('profile', { correo: html(req.correo) }))
+  })
+
+  rutas.post('/logout', (req, res) => {
+    sesiones.delete(req.token)
+    res.clearCookie(cookie, opciones)
+    res.redirect(303, '/')
+  })
+
+  rutas.post(['/login', '/register'], express.urlencoded({ extended: false, limit: '4kb' }), async (req, res) => {
+    if (produccion && !db) return res.sendStatus(503)
+    const registro = req.path === '/register'
+    const error = (estado, texto) => res.status(estado).send(formulario(registro, texto))
+    const { email, password } = req.body || {}
+    const correo = typeof email === 'string' ? email.trim().toLowerCase() : ''
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) || correo.length > 254
+      || typeof password !== 'string' || password.length < 10 || password.length > 128) {
+      return error(400, 'Revisa el correo y la longitud de la contraseña.')
+    }
+
+    const ahora = Date.now()
+    for (const [ip, dato] of intentos) {
+      if (dato.fin <= ahora) intentos.delete(ip)
+    }
+    const limite = intentos.get(req.ip) || { total: 0, fin: ahora + 600000 }
+    intentos.set(req.ip, limite)
+    if (++limite.total > 12) return error(429, 'Espera diez minutos antes de volver a intentarlo.')
+
+    if (registro) {
+      const sal = aleatorio()
+      const hash = (await calcular(password, sal)).toString('hex')
+      const usuario = { _id: correo, sal, hash }
+      const duplicado = () => error(409, 'El correo ya está registrado. Inicia sesión.')
+      if (coleccion) {
+        try {
+          await coleccion.insertOne(usuario)
+        } catch (e) {
+          if (e.code === 11000) return duplicado()
+          throw e
+        }
+      } else {
+        if (usuarios.has(correo)) return duplicado()
+        usuarios.set(correo, usuario)
+      }
+    } else {
+      const usuario = coleccion ? await coleccion.findOne({ _id: correo }) : usuarios.get(correo)
+      const hash = await calcular(password, usuario?.sal || aleatorio())
+      if (!usuario || !timingSafeEqual(hash, Buffer.from(usuario.hash, 'hex'))) {
+        return error(401, 'Correo o contraseña incorrectos.')
+      }
+      intentos.delete(req.ip)
+    }
+
+    sesiones.delete(req.token)
+    const token = aleatorio()
+    sesiones.set(token, { correo, fin: Date.now() + duracion })
+    res.cookie(cookie, token, { ...opciones, maxAge: duracion })
+    res.redirect(303, '/profile.html')
+  })
+
+  return rutas
+}

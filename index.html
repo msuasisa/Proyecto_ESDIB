@@ -3,93 +3,60 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inicio · Operación RS</title>
+  <link rel="icon" href="img/ors.svg">
   <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="modern-normalize.css">
-  <title>Operación RS</title>
+  <script defer src="datos.js"></script>
+  <script defer src="vistas.js"></script>
+  <script defer src="web.js"></script>
 </head>
-<body>
-
-  <!-- CABECERA -->
-  <header class="cabecera">
-    <a class="marca" href="#">
-      <img class="marca__logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/logo.png" alt="">
-      <span>Operación RS</span>
-    </a>
-    <button class="menu-btn" aria-label="Abrir menú">
-      <span></span><span></span><span></span>
-    </button>
+<body data-page="index">
+  <header class="top wrap">
+    <a class="brand" href="index.html"><img src="img/ors.svg" alt="" width="50" height="48">Operación&nbsp;<b>RS</b></a>
+    <nav class="links" aria-label="Principal">
+        <a href="index.html" aria-current="page">Inicio</a>
+        <a href="recetas.html">Recetas</a>
+        <a href="consejos.html">Consejos</a>
+        <a href="sobrenosotros.html">Sobre nosotros</a>
+    </nav>
+    <div class="tools">
+      <a class="saved" href="recetas.html?favoritas=1" aria-label="Mis favoritas" title="Mis favoritas"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 5.5a5.4 5.4 0 0 0-7.6 0L12 6.4l-.9-.9a5.4 5.4 0 0 0-7.6 7.7L12 21l8.5-7.8a5.5 5.5 0 0 0 0-7.7Z"/></svg></a>
+      <a class="login" href="profile.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>Mi cuenta</span></a>
+      <details class="mobile">
+        <summary aria-label="Menú"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></summary>
+        <nav><a href="index.html" aria-current="page">Inicio</a>
+        <a href="recetas.html">Recetas</a>
+        <a href="consejos.html">Consejos</a>
+        <a href="sobrenosotros.html">Sobre nosotros</a></nav>
+      </details>
+    </div>
   </header>
-
-  <main>
-    <!-- HERO: 2 columnas (texto + imagen) -->
+  <main class="wrap">
     <section class="hero">
-      <div class="hero__texto">
-        <h1>Operación RS</h1>
-        <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>
+      <div class="intro">
+        <h1>Comer bien,<br><em>sin complicarte.</em></h1>
+        <p>Recetas fáciles, rápidas y saludables para tu día a día.</p>
+        <form class="search" role="search" action="recetas.html">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+          <input type="search" name="q" placeholder="Busca una receta o ingrediente" aria-label="Busca una receta o ingrediente">
+          <button aria-label="Buscar" type="submit"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        </form>
       </div>
-      <img class="hero__img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/hero.jpg" alt="Plato de la semana">
+      <div id="portada"></div>
     </section>
-
-    <!-- CONTENIDO: 2 columnas (categorías | destacadas) -->
-    <section class="contenido">
-
-      <!-- Columna izquierda: carrusel de categorías -->
-      <div class="categorias">
-        <button class="flecha" aria-label="Anterior">&#8249;</button>
-
-        <a class="categoria" href="#">
-          <img class="categoria__circulo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/facil.jpg" alt="">
-          <span class="categoria__titulo">Recetas fáciles</span>
-          <img class="categoria__rect" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/facil-2.jpg" alt="">
-        </a>
-
-        <a class="categoria" href="#">
-          <img class="categoria__circulo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/saludable.jpg" alt="">
-          <span class="categoria__titulo">Recetas saludables</span>
-          <img class="categoria__rect" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/saludable-2.jpg" alt="">
-        </a>
-
-        <a class="categoria" href="#">
-          <img class="categoria__circulo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/dia-a-dia.jpg" alt="">
-          <span class="categoria__titulo">Para el día a día</span>
-          <img class="categoria__rect" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/dia-a-dia-2.jpg" alt="">
-        </a>
-      </div>
-
-      <!-- Columna derecha: recetas destacadas (separada por línea naranja) -->
-      <div class="destacadas">
+    <section class="block">
+      <div class="heading">
         <h2>Recetas destacadas</h2>
-        <div class="destacadas__grid">
-          <article class="tarjeta">
-            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/receta-1.jpg" alt="">
-            <img class="tarjeta__rect" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/receta-1-b.jpg" alt="">
-          </article>
-          <article class="tarjeta">
-            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/receta-2.jpg" alt="">
-            <img class="tarjeta__rect" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/receta-2-b.jpg" alt="">
-          </article>
-          <article class="tarjeta">
-            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/receta-3.jpg" alt="">
-            <img class="tarjeta__rect" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/receta-3-b.jpg" alt="">
-          </article>
-        </div>
+        <a href="recetas.html">Ver todas <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
       </div>
+      <div class="grid" id="destacadas"></div>
     </section>
-
-    <!-- BANNER -->
-    <a class="banner" href="#">
-      <span>Explorar otras recetas</span>
-      <span class="banner__flecha" aria-hidden="true">&rarr;</span>
-    </a>
+    <section class="block">
+      <div class="heading"><h2>Cocina a tu ritmo</h2></div>
+      <div class="grid" id="colecciones"></div>
+    </section>
+    <a class="callout" href="consejos.html"><span>Pequeños hábitos, grandes cambios</span>Ver consejos <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
   </main>
-
-  <!-- NAVEGACIÓN INFERIOR -->
-  <nav class="nav-inferior" aria-label="Principal">
-    <a href="#"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/ico-inicio.png" alt=""><span>Inicio</span></a>
-    <a href="#"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/ico-recetas.png" alt=""><span>Recetas</span></a>
-    <a href="#"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/ico-consejos.png" alt=""><span>Consejos</span></a>
-    <a href="#"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'%3E%3Crect width='4' height='3' fill='%23b9b9b9'/%3E%3C/svg%3E" data-img="img/ico-nosotros.png" alt=""><span>Sobre nosotros</span></a>
-  </nav>
-
+  <footer><div class="wrap"><a class="brand" href="index.html"><img src="img/ors.svg" alt="" width="50" height="48">Operación&nbsp;<b>RS</b></a><span>Operación Recetas Saludables · Grupo 7</span><a href="sobrenosotros.html">Sobre nosotros</a></div></footer>
 </body>
 </html>
