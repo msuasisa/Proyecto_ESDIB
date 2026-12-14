@@ -21,6 +21,11 @@ async function cargar() {
   const [recetas, consejos, etiquetas] = await Promise.all(
     Object.keys(ejemplo).map(nombre => db.collection(nombre).find({}, { projection: { _id: 0 } }).toArray())
   )
+  const tostada = recetas.find(r => r.idReceta === 2 && r.imagen === 'tostada' && r.pasos.length === 2)
+  if (tostada) {
+    const { imagen, ingredientes, pasos, fotosPasos, descripcion } = ejemplo.recetas.find(r => r.idReceta === 2)
+    Object.assign(tostada, { imagen, ingredientes, pasos, fotosPasos, descripcion })
+  }
   return { recetas, consejos, etiquetas }
 }
 

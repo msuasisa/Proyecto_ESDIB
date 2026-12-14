@@ -100,3 +100,24 @@ test('Las favoritas son privadas y se conservan al volver a entrar', async () =>
   await cambiar(nueva, false)
   assert.deepEqual((await leer(nueva)).favoritas, [])
 })
+
+test('La portada muestra las colecciones y las tres recetas destacadas', async () => {
+  const portada = await (await pedir('/')).text()
+  assert.equal(portada.match(/class="tile"/g).length, 3)
+  assert.equal(portada.match(/class="card"/g).length, 3)
+  assert.match(portada, /Explorar otras recetas/)
+})
+
+test('La tostada mantiene sus cinco fotos en orden al cambiar las raciones', async () => {
+  const receta = await (await pedir('/api/recetas/2?raciones=4')).json()
+  assert.equal(receta.ingredientes.find(i => i.nombre === 'Tomate').cantidad, 2)
+  assert.equal(receta.pasos.length, 5)
+  const pagina = await (await pedir('/receta/2?raciones=4')).text()
+  const fotos = Array.from(pagina.matchAll(/src="(img\/pasos\/[^"]+)"/g), m => m[1])
+  assert.equal(fotos.length, 5)
+  for (const [indice, foto] of fotos.entries()) {
+    assert.equal(foto, 'img/pasos/paso' + (indice + 1) + 'tostada.png')
+    assert.equal((await pedir('/' + foto)).status, 200)
+  }
+  assert.doesNotMatch(await (await pedir('/receta/1')).text(), /img\/pasos\//)
+})

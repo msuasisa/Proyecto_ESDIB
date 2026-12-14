@@ -41,7 +41,7 @@ function foto(ruta) {
 }
 
 function guardar(r) {
-  return `<button class="like" data-id="${Number(r.idReceta)}" aria-label="Guardar ${html(r.titulo)} en favoritas" aria-pressed="false">${corazon}</button>`
+  return `<button type="button" class="like" data-id="${Number(r.idReceta)}" aria-label="Guardar ${html(r.titulo)} en favoritas" aria-pressed="false">${corazon}</button>`
 }
 
 function ficha(r) {
@@ -52,31 +52,28 @@ function tarjeta(r) {
   return `<article class="card" data-receta="${Number(r.idReceta)}">
     <a href="${enlace(r)}">
       <div class="picture">${foto(r.imagen)}</div>
-      <div class="caption"><span class="kicker">${html(r.categoria)}</span>
+      <div class="caption">
         <h3>${html(r.titulo)}</h3>${ficha(r)}
       </div>
     </a>${guardar(r)}
   </article>`
 }
 
-function coleccion(etiqueta) {
+function coleccion(etiqueta, indice) {
   const filtro = encodeURIComponent(etiqueta.nombre)
+  const imagenes = ['yogur', 'img/ensalada.jpg', 'img/crema.jpg']
   return `<a class="tile" href="recetas.html?etiqueta=${filtro}">
+    <div class="picture">${foto(imagenes[indice] || etiqueta.icono)}</div>
     <h3>${html(etiqueta.nombre)}</h3>
     <p>${html(etiqueta.descripcion)}</p>
   </a>`
 }
 
 function inicio({ recetas, etiquetas }) {
-  const r = recetas.find(r => r.idReceta === 8) || recetas[0]
+  const r = recetas.find(r => r.idReceta === 9) || recetas[0]
   const destacadas = recetas.filter(receta => receta.destacada)
   return {
-    portada: !r ? '' : `<a class="platodia" href="${enlace(r)}">
-      <div class="plato">${foto(r.imagen)}</div>
-      <svg class="rayos" viewBox="0 0 80 80" aria-hidden="true"><path d="m9 39 5-30m14 39 28-32M39 64l32-6"/></svg>
-      <svg class="trazo" viewBox="0 0 130 90" aria-hidden="true"><path d="M4 13c4 46 63 58 61 24-2-26-58 20 46 35m-15-17 19 18-25 11"/></svg>
-      <div class="insignia"><span>Receta del día</span><strong>${html(r.titulo)}</strong><small>${reloj} ${html(r.tiempoMin)} min</small></div>
-    </a>`,
+    portada: !r ? '' : `<a class="picture" href="${enlace(r)}" aria-label="Ver ${html(r.titulo)}">${foto(r.imagen)}</a>`,
     destacadas: destacadas.map(tarjeta).join(''),
     colecciones: etiquetas.map(coleccion).join('')
   }
@@ -101,7 +98,7 @@ function recetasVista(datos, lista, q) {
   const hidden = ['categoria','q','favoritas'].filter(k => q[k]).map(k =>
     `<input type="hidden" name="${k}" value="${html(q[k])}">`).join('')
   return { listado: `<div class="controls">
-    ${filtros(q, 'categoria', datos.recetas.map(r => r.categoria))}
+    ${filtros(q, 'categoria', ['Desayunos','Comidas','Cenas','Snacks', ...datos.recetas.map(r => r.categoria)])}
     <form>${hidden}
       ${selector(q, 'etiqueta', 'Colección', datos.etiquetas.map(e => e.nombre))}
       ${selector(q, 'sin', 'Excluir alérgeno', datos.recetas.flatMap(alergenos))}
@@ -120,17 +117,33 @@ function consejo(c) {
 
 function consejosVista(datos, lista, query) {
   return { temas: filtros(query, 'tema', datos.consejos.map(c => c.tema))
-    + '<p class="results">' + lista.length + ' consejos</p><div class="grid">' + unir(lista.map(consejo)) + '</div>' }
+    + '<div class="grid">' + unir(lista.map(consejo)) + '</div>' }
+}
+
+function paso(texto, indice, fotos) {
+  const imagen = fotos?.[indice]
+  return `<li>
+    <label><input type="checkbox" aria-label="Completar paso ${indice + 1}"><span>${html(texto)}</span></label>
+    ${imagen ? `<img src="${html(imagen)}" alt="" loading="lazy">` : ''}
+  </li>`
+}
+
+function consejosReceta(consejos) {
+  if (!consejos.length) return ''
+  return `<section class="tips">
+    <div class="picture">${foto(consejos[0].imagen)}</div>
+    <div><h2>Consejos</h2>${unir(consejos.map(c => '<p>' + html(c.contenido) + '</p>'))}</div>
+  </section>`
 }
 
 function detalle(datos, r) {
   const n = r.raciones
   const otras = datos.recetas.filter(x => x.categoria === r.categoria && x.idReceta !== r.idReceta)
-  const variar = (num, signo) => num < 1 || num > 100 ? '' : `<a href="${enlace(r)}&amp;raciones=${num}#cocinar">${signo}</a>`
-  return { detalle: `<nav class="crumb"><a href="recetas.html">Recetas</a> / ${html(r.categoria)} / ${html(r.titulo)}</nav>
+  const variar = (num, signo) => num < 1 || num > 100 ? '' : `<a href="${enlace(r)}&amp;raciones=${num}#cocinar" aria-label="${num > n ? 'Añadir' : 'Quitar'} una ración">${signo}</a>`
+  return { detalle: `<nav class="crumb band"><a href="recetas.html">← Recetas</a> › ${html(r.titulo)}</nav>
     <section class="about">
       <div class="picture">${foto(r.imagen)}${guardar(r)}</div>
-      <div><span class="kicker">${html(r.categoria)}</span><h1>${html(r.titulo)}</h1>${ficha(r)}
+      <div><h1>${html(r.titulo)}</h1>${ficha(r)}
       <p>${html(r.descripcion)}</p><small>${html(r.etiquetas.join(' · '))}</small></div>
     </section>
     <section id="cocinar">
@@ -138,10 +151,10 @@ function detalle(datos, r) {
       <div class="portions">${variar(n-1,'−')} ${n} ${n === 1 ? 'ración' : 'raciones'} ${variar(n+1,'+')}</div>
       <ul>${unir(r.ingredientes.map(i => '<li>' + html(i.nombre) + ' · ' + (i.cantidad == null ? 'al gusto' : html(i.cantidad + ' ' + i.unidad)) + '</li>'))}</ul>
       <small>Alérgenos declarados · ${html(r.alergenos.join(', ') || 'Sin datos')}</small></aside>
-      <div><h2>Preparación</h2><ol>${unir(r.pasos.map(p => '<li><label><input type="checkbox"><span>' + html(p) + '</span></label></li>'))}</ol></div>
+      <div><h2>Pasos</h2><ol>${unir(r.pasos.map((p,i) => paso(p, i, r.fotosPasos)))}</ol></div>
     </section>
-    ${r.consejos.length ? '<h2>Consejos</h2><div class="grid block">' + unir(r.consejos.map(consejo)) + '</div>' : ''}
-    ${otras.length ? '<h2>Más recetas</h2><div class="grid block">' + unir(otras.map(tarjeta)) + '</div>' : ''}` }
+    ${consejosReceta(r.consejos)}
+    ${otras.length ? '<details class="related"><summary>Más recetas de ' + html(r.categoria.toLowerCase()) + '</summary><div class="grid">' + unir(otras.map(tarjeta)) + '</div></details>' : ''}` }
 }
 
 if (typeof module !== 'undefined') module.exports = { html, inicio, recetasVista, consejosVista, detalle, filtrar, ajustar }
