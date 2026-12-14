@@ -8,7 +8,7 @@ let pedir
 before(async () => {
   servidor = crearApp(async () => datos).listen(0, '127.0.0.1')
   await require('node:events').once(servidor, 'listening')
-  pedir = ruta => fetch('http://127.0.0.1:' + servidor.address().port + ruta)
+  pedir = (ruta, opciones) => fetch('http://127.0.0.1:' + servidor.address().port + ruta, opciones)
 })
 after(() => servidor.close())
 
@@ -73,3 +73,30 @@ test('Registro, perfil privado, cierre e inicio de sesión', async () => {
   assert.equal((await perfil(acceso.headers.get('set-cookie').split(';')[0])).status, 200)
 })
 
+
+test('Las favoritas son privadas y se conservan al volver a entrar', async () => {
+  const clave = 'clave-local-prueba'
+  async function entrar(ruta, email) {
+    const r = await pedir(ruta, { method: 'POST', body: new URLSearchParams({ email, password: clave }), redirect: 'manual' })
+    assert.equal(r.status, 303)
+    return r.headers.get('set-cookie').split(';')[0]
+  }
+  const leer = async cookie => (await pedir('/api/favoritas', { headers: { cookie } })).json()
+  const cambiar = (cookie, guardar) => pedir('/api/favoritas', {
+    method: 'POST', headers: { cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: 1, guardar })
+  })
+  assert.equal((await cambiar('', true)).status, 401)
+  const primera = await entrar('/register', 'prueba1@example.org')
+  assert.equal((await cambiar(primera, true)).status, 204)
+  await cambiar(primera, true)
+  assert.deepEqual(await leer(primera), { conectado: true, favoritas: [1] })
+  const segunda = await entrar('/register', 'prueba2@example.org')
+  assert.deepEqual(await leer(segunda), { conectado: true, favoritas: [] })
+  await pedir('/logout', { method: 'POST', headers: { cookie: primera }, redirect: 'manual' })
+  assert.equal((await cambiar(primera, false)).status, 401)
+  const nueva = await entrar('/login', 'prueba1@example.org')
+  assert.deepEqual((await leer(nueva)).favoritas, [1])
+  await cambiar(nueva, false)
+  assert.deepEqual((await leer(nueva)).favoritas, [])
+})

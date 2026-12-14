@@ -48,9 +48,24 @@ if (page === 'recetas') {
 }
 
 let favoritas = new Set()
-try {
-  favoritas = new Set(JSON.parse(localStorage.getItem('ors-favoritas') || '[]'))
-} catch {}
+let conectado = false
+
+async function cargarFavoritas() {
+  if (servidor) {
+    const respuesta = await fetch('/api/favoritas')
+    if (!respuesta.ok) throw new Error()
+    const cuenta = await respuesta.json()
+    conectado = cuenta.conectado
+    favoritas = new Set(cuenta.favoritas.map(String))
+  }
+  if (!conectado) {
+    try { favoritas = new Set(JSON.parse(localStorage.getItem('ors-favoritas') || '[]')) } catch {}
+  }
+  if (page === 'recetas' && params.favoritas && conectado) {
+    document.querySelector('.pagehead p').textContent = 'Recetas guardadas en tu cuenta.'
+  }
+  actualizar()
+}
 
 function actualizar() {
   document.querySelectorAll('.like').forEach(boton => {
@@ -70,13 +85,51 @@ function actualizar() {
   if (!favoritas.size) aviso.textContent = 'Pulsa el corazón de una receta para guardarla aquí.'
 }
 
-actualizar()
-document.querySelectorAll('.like').forEach(boton => {
-  boton.addEventListener('click', () => {
-    const id = boton.dataset.id
-    if (favoritas.has(id)) favoritas.delete(id)
-    else favoritas.add(id)
-    try { localStorage.setItem('ors-favoritas', JSON.stringify([...favoritas])) } catch {}
+function avisar(mensaje) {
+  let aviso = document.getElementById('error-favoritas')
+  if (!aviso) {
+    aviso = document.createElement('p')
+    aviso.id = 'error-favoritas'
+    aviso.setAttribute('role', 'alert')
+    document.querySelector('main').prepend(aviso)
+  }
+  aviso.textContent = mensaje
+}
+
+async function cambiarFavorita(boton) {
+  const id = boton.dataset.id
+  const guardar = !favoritas.has(id)
+  boton.disabled = true
+  try {
+    if (conectado) {
+      const respuesta = await fetch('/api/favoritas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: Number(id), guardar })
+      })
+      if (!respuesta.ok) throw new Error()
+    }
+    const nuevas = new Set(favoritas)
+    if (guardar) nuevas.add(id)
+    else nuevas.delete(id)
+    if (!conectado) localStorage.setItem('ors-favoritas', JSON.stringify([...nuevas]))
+    favoritas = nuevas
     actualizar()
+    document.getElementById('error-favoritas')?.remove()
+  } catch {
+    avisar('No se pudo guardar el cambio. Recarga la página y comprueba tu sesión.')
+  } finally {
+    boton.disabled = false
+  }
+}
+
+const botones = document.querySelectorAll('.like')
+if (botones.length || params.favoritas) {
+  botones.forEach(boton => {
+    boton.disabled = true
+    boton.addEventListener('click', () => cambiarFavorita(boton))
   })
-})
+  cargarFavoritas()
+    .then(() => botones.forEach(boton => boton.disabled = false))
+    .catch(() => avisar('No se han podido cargar tus favoritas. Recarga la página.'))
+}

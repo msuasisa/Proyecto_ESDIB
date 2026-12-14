@@ -9,7 +9,7 @@ const vistas = require('./vistas')
 if (fs.existsSync('.env')) process.loadEnvFile()
 const uri = process.env.MONGODB_URI
 const cliente = uri && new MongoClient(uri, { serverSelectionTimeoutMS: 5000 })
-const db = cliente && cliente.db(process.env.MONGODB_DB || 'ors')
+const db = cliente && cliente.db(process.env.MONGODB_DB || 'esdib')
 
 async function cargar() {
   if (!db) {
@@ -46,7 +46,7 @@ function crearApp(leer = cargar) {
   app.get(['/styles.css', '/modern-normalize.css'], (req, res) => res.sendFile(path.join(__dirname, req.path)))
   const produccion = Boolean(process.env.WEBSITE_SITE_NAME || process.env.NODE_ENV === 'production')
   const cuentas = require('./cuentas')(leer === cargar ? db : null, produccion && leer === cargar)
-  app.all(['/login.html', '/register.html', '/profile.html', '/login', '/register', '/logout'], cuentas)
+  app.all(['/login.html', '/register.html', '/profile.html', '/login', '/register', '/logout', '/api/favoritas'], cuentas)
   app.get('/sobrenosotros.html', (req, res) => res.send(pagina('sobrenosotros')))
   app.get('/platos/tostadahuevo.html', (req, res) => res.redirect('/receta/2'))
 
