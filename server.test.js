@@ -121,3 +121,69 @@ test('La tostada mantiene sus cinco fotos en orden al cambiar las raciones', asy
   }
   assert.doesNotMatch(await (await pedir('/receta/1')).text(), /img\/pasos\//)
 })
+
+test('Las imágenes y destacadas mantienen el orden aunque Atlas devuelva los datos al revés', () => {
+  const inicio = require('./vistas').inicio
+  assert.deepEqual(inicio({
+    recetas: [...datos.recetas].reverse(),
+    etiquetas: [...datos.etiquetas].reverse()
+  }), inicio(datos))
+})
+
+test('Un correo registrado en las dos versiones mantiene separadas las sesiones y favoritas', async t => {
+  const { scryptSync } = require('node:crypto')
+  const email = 'compatibilidad@example.org'
+  const cuentas = {}
+  function documento(clave, id) {
+    const sal = 'a'.repeat(64)
+    const hash = scryptSync(clave, sal, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }).toString('hex')
+    return { _id: email, sal, hash, favoritas: [id] }
+  }
+  const db = {
+    collection(nombre) {
+      return {
+        findOne(filtro) {
+          const usuario = cuentas[nombre]
+          if (filtro._id) return usuario?._id === filtro._id ? usuario : null
+          const token = filtro.sesiones.$elemMatch.token
+          return usuario?.sesiones?.some(s => s.token === token) ? usuario : null
+        },
+        updateOne(filtro, cambio) {
+          const usuario = cuentas[nombre]
+          if (cambio.$push) usuario.sesiones = cambio.$push.sesiones.$each
+          if (cambio.$pull) usuario.sesiones = usuario.sesiones.filter(s => s.token !== cambio.$pull.sesiones.token)
+        }
+      }
+    }
+  }
+  const app = require('express')()
+  app.use(require('./cuentas')(db, true))
+  const prueba = app.listen(0, '127.0.0.1')
+  t.after(() => prueba.close())
+  await require('node:events').once(prueba, 'listening')
+  const base = 'http://127.0.0.1:' + prueba.address().port
+  const enviar = (ruta, password, cookie = '') => fetch(base + ruta, {
+    method: 'POST', redirect: 'manual', headers: { cookie },
+    body: new URLSearchParams({ email: email.toUpperCase(), password })
+  })
+  const favoritas = async cookie => (await fetch(base + '/api/favoritas', { headers: { cookie } })).json()
+  cuentas.usuarios = documento('clave-anterior', 1)
+  assert.equal((await enviar('/register', 'clave-distinta')).status, 409)
+  cuentas.ESDIB_2027 = documento('clave-actual', 2)
+  assert.equal((await enviar('/login', 'clave-distinta')).status, 401)
+  const entrar = async clave => {
+    const respuesta = await enviar('/login', clave)
+    assert.equal(respuesta.status, 303)
+    const cabecera = respuesta.headers.get('set-cookie')
+    assert.match(cabecera, /^__Host-ors=.*; Secure/)
+    return cabecera.split(';')[0]
+  }
+  const previa = await entrar('clave-anterior')
+  const actual = await entrar('clave-actual')
+  assert.deepEqual(await favoritas(previa), { conectado: true, favoritas: [1] })
+  assert.deepEqual(await favoritas(actual), { conectado: true, favoritas: [2] })
+  await enviar('/logout', '', previa)
+  assert.equal((await favoritas(previa)).conectado, false)
+  assert.equal((await favoritas(actual)).conectado, true)
+  assert.deepEqual((await favoritas(await entrar('clave-anterior'))).favoritas, [1])
+})

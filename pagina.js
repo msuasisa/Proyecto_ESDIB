@@ -1,9 +1,7 @@
-const fs = require('node:fs')
-const path = require('node:path')
+const leerArchivo = require('./archivos')
 
 function pagina(nombre, campos = {}) {
-  const archivo = path.join(__dirname, nombre + '.html')
-  const plantilla = fs.readFileSync(archivo, 'utf8')
+  const plantilla = leerArchivo(nombre + '.html')
   return plantilla.replace('<body ', '<body data-server ')
     .replace(/<script defer src="(?:datos|vistas)\.js"><\/script>\s*/g, '')
     .replace(/<(div|p)([^>]*?)id="(\w+)"><\/\1>/g, (original, tipo, attrs, id) =>

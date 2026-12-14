@@ -12,6 +12,12 @@ async function calcular(clave, sal) {
   return derivar(clave, sal, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
 }
 
+async function claveCorrecta(usuario, clave) {
+  const hash = await calcular(clave, usuario?.sal || aleatorio())
+  return Boolean(usuario && /^[a-f0-9]{128}$/.test(usuario.hash)
+    && timingSafeEqual(hash, Buffer.from(usuario.hash, 'hex')))
+}
+
 module.exports = function cuentas(db, produccion) {
   const rutas = express.Router()
   const usuarios = new Map()
@@ -19,7 +25,12 @@ module.exports = function cuentas(db, produccion) {
   const intentos = new Map()
   const opciones = { httpOnly: true, secure: produccion, sameSite: 'lax', path: '/' }
   const cookie = produccion ? '__Host-ors' : 'ors'
-  const coleccion = db?.collection('ESDIB_2027')
+  const actual = db?.collection('ESDIB_2027')
+  const anterior = db?.collection('usuarios')
+
+  function buscarAnterior(correo) {
+    return anterior?.findOne({ _id: correo, sal: /^[a-f0-9]{64}$/, hash: /^[a-f0-9]{128}$/ })
+  }
 
   function formulario(registro, mensaje = '') {
     return pagina(registro ? 'register' : 'login', { mensaje })
@@ -33,9 +44,10 @@ module.exports = function cuentas(db, produccion) {
     }
     const token = (req.headers.cookie || '').split(/; */).find(c => c.startsWith(cookie + '='))
     req.token = token?.slice(cookie.length + 1)
-    if (req.token && coleccion) {
+    req.coleccion = req.token?.startsWith('anterior.') ? anterior : actual
+    if (req.token && req.coleccion) {
       const filtro = { sesiones: { $elemMatch: { token: huella(req.token), fin: { $gt: new Date() } } } }
-      const cuenta = await coleccion.findOne(filtro, { projection: { favoritas: 1 } })
+      const cuenta = await req.coleccion.findOne(filtro, { projection: { favoritas: 1 } })
       req.correo = cuenta?._id
       req.favoritas = cuenta?.favoritas
     } else {
@@ -67,9 +79,9 @@ module.exports = function cuentas(db, produccion) {
     if (!req.correo) return res.sendStatus(401)
     const { id, guardar } = req.body || {}
     if (!Number.isSafeInteger(id) || id < 1 || typeof guardar !== 'boolean') return res.sendStatus(400)
-    if (coleccion) {
+    if (req.coleccion) {
       const cambio = guardar ? { $addToSet: { favoritas: id } } : { $pull: { favoritas: id } }
-      await coleccion.updateOne({ _id: req.correo }, cambio)
+      await req.coleccion.updateOne({ _id: req.correo }, cambio)
     } else {
       const favoritas = new Set(req.favoritas)
       if (guardar) favoritas.add(id)
@@ -80,8 +92,8 @@ module.exports = function cuentas(db, produccion) {
   })
 
   rutas.post('/logout', async (req, res) => {
-    if (coleccion && req.correo) {
-      await coleccion.updateOne({ _id: req.correo }, { $pull: { sesiones: { token: huella(req.token) } } })
+    if (req.coleccion && req.correo) {
+      await req.coleccion.updateOne({ _id: req.correo }, { $pull: { sesiones: { token: huella(req.token) } } })
     }
     sesiones.delete(req.token)
     res.clearCookie(cookie, opciones)
@@ -107,6 +119,7 @@ module.exports = function cuentas(db, produccion) {
     intentos.set(req.ip, limite)
     if (++limite.total > 12) return error(429, 'Espera diez minutos antes de volver a intentarlo.')
 
+    let coleccion = actual
     if (registro) {
       const sal = aleatorio()
       const hash = (await calcular(password, sal)).toString('hex')
@@ -114,6 +127,7 @@ module.exports = function cuentas(db, produccion) {
       const duplicado = () => error(409, 'El correo ya está registrado. Inicia sesión.')
       if (coleccion) {
         try {
+          if (await buscarAnterior(correo)) return duplicado()
           await coleccion.insertOne(usuario)
         } catch (e) {
           if (e.code === 11000) return duplicado()
@@ -125,15 +139,18 @@ module.exports = function cuentas(db, produccion) {
       }
     } else {
       const usuario = coleccion ? await coleccion.findOne({ _id: correo }) : usuarios.get(correo)
-      const hash = await calcular(password, usuario?.sal || aleatorio())
-      if (!usuario || !timingSafeEqual(hash, Buffer.from(usuario.hash, 'hex'))) {
-        return error(401, 'Correo o contraseña incorrectos.')
+      if (!await claveCorrecta(usuario, password)) {
+        const previo = await buscarAnterior(correo)
+        if (!previo || !await claveCorrecta(previo, password)) {
+          return error(401, 'Correo o contraseña incorrectos.')
+        }
+        coleccion = anterior
       }
       intentos.delete(req.ip)
     }
 
     sesiones.delete(req.token)
-    const token = aleatorio()
+    const token = (coleccion && coleccion === anterior ? 'anterior.' : '') + aleatorio()
     if (coleccion) {
       const sesion = { token: huella(token), fin: new Date(Date.now() + duracion) }
       await coleccion.updateOne({ _id: correo }, {

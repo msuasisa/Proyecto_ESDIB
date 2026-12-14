@@ -59,11 +59,16 @@ function tarjeta(r) {
   </article>`
 }
 
-function coleccion(etiqueta, indice) {
+const fotosColecciones = new Map([
+  ['Recetas fáciles', 'yogur'],
+  ['Recetas saludables', 'img/ensalada.jpg'],
+  ['Para el día a día', 'img/crema.jpg']
+])
+
+function coleccion(etiqueta) {
   const filtro = encodeURIComponent(etiqueta.nombre)
-  const imagenes = ['yogur', 'img/ensalada.jpg', 'img/crema.jpg']
   return `<a class="tile" href="recetas.html?etiqueta=${filtro}">
-    <div class="picture">${foto(imagenes[indice] || etiqueta.icono)}</div>
+    <div class="picture">${foto(fotosColecciones.get(etiqueta.nombre) || etiqueta.icono)}</div>
     <h3>${html(etiqueta.nombre)}</h3>
     <p>${html(etiqueta.descripcion)}</p>
   </a>`
@@ -71,11 +76,13 @@ function coleccion(etiqueta, indice) {
 
 function inicio({ recetas, etiquetas }) {
   const r = recetas.find(r => r.idReceta === 9) || recetas[0]
-  const destacadas = recetas.filter(receta => receta.destacada)
+  const destacadas = recetas.filter(receta => receta.destacada).sort((a, b) => a.idReceta - b.idReceta)
+  const orden = [...fotosColecciones.keys()]
+  const ordenadas = [...etiquetas].sort((a, b) => orden.indexOf(a.nombre) - orden.indexOf(b.nombre))
   return {
     portada: !r ? '' : `<a class="picture" href="${enlace(r)}" aria-label="Ver ${html(r.titulo)}">${foto(r.imagen)}</a>`,
     destacadas: destacadas.map(tarjeta).join(''),
-    colecciones: etiquetas.map(coleccion).join('')
+    colecciones: ordenadas.map(coleccion).join('')
   }
 }
 
