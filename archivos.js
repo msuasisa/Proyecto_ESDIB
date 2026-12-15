@@ -1,3 +1,4 @@
+const express = require('express')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -17,4 +18,26 @@ if (produccion) {
   }
 }
 
-module.exports = leerArchivo
+function servirArchivos(app) {
+  app.use('/fonts', express.static(path.join(__dirname, 'fonts')))
+  app.use('/img', express.static(path.join(__dirname, 'img')))
+
+  app.use((req, res, next) => {
+    res.set('Cache-Control', 'no-cache')
+    next()
+  })
+
+  app.get('/web.js', (req, res) => {
+    res.type('js').send(leerArchivo('web.js'))
+  })
+
+  app.get('/styles.css', (req, res) => {
+    res.type('css').send(leerArchivo('styles.css'))
+  })
+
+  app.get('/modern-normalize.css', (req, res) => {
+    res.sendFile(path.join(__dirname, 'modern-normalize.css'))
+  })
+}
+
+module.exports = { leerArchivo, servirArchivos }

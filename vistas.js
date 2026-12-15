@@ -13,7 +13,10 @@ function normalizar(texto) {
 }
 
 function buscarReceta(recetas, id) {
-  return recetas.find(receta => String(receta.idReceta) === id)
+  for (const receta of recetas) {
+    if (String(receta.idReceta) === id) return receta
+  }
+  return null
 }
 
 function contieneTexto(receta, texto) {
@@ -60,24 +63,23 @@ function racionesValidas(cantidad) {
 }
 
 function ajustar(receta, raciones, consejos) {
-  const ingredientes = []
-  for (const ingrediente of receta.ingredientes) {
-    let cantidad = null
-    if (ingrediente.cantidad != null) {
-      const total = ingrediente.cantidad * raciones / receta.raciones
-      cantidad = Number(total.toFixed(2))
-    }
-    ingredientes.push({ ...ingrediente, cantidad })
+  const copia = structuredClone(receta)
+  copia.raciones = raciones
+  copia.alergenos = alergenos(receta)
+
+  for (const ingrediente of copia.ingredientes) {
+    if (ingrediente.cantidad == null) continue
+    const cantidad = ingrediente.cantidad * raciones / receta.raciones
+    ingrediente.cantidad = Number(cantidad.toFixed(2))
   }
 
-  const relacionados = consejos.filter(consejo => receta.consejos.includes(consejo.idConsejo))
-  return {
-    ...receta,
-    ingredientes,
-    raciones,
-    alergenos: alergenos(receta),
-    consejos: relacionados
+  copia.consejos = []
+  for (const consejo of consejos) {
+    if (receta.consejos.includes(consejo.idConsejo)) {
+      copia.consejos.push(consejo)
+    }
   }
+  return copia
 }
 
 function enlace(receta) {
@@ -113,7 +115,6 @@ function tarjeta(receta) {
   </article>`
 }
 
-
 const fotosColecciones = {
   'Recetas fáciles': 'yogur',
   'Recetas saludables': 'img/ensalada.jpg',
@@ -131,7 +132,11 @@ function coleccion(etiqueta) {
 }
 
 function tarjetas(recetas) {
-  return recetas.map(tarjeta).join('')
+  let contenido = ''
+  for (const receta of recetas) {
+    contenido += tarjeta(receta)
+  }
+  return contenido
 }
 
 function inicio(datos) {
@@ -157,7 +162,7 @@ function inicio(datos) {
 
 function filtros(parametros, campo, valores) {
   let enlaces = ''
-  const opciones = new Set(['', ...valores])
+  const opciones = new Set([''].concat(valores))
 
   for (const valor of opciones) {
     const url = new URLSearchParams(parametros)
@@ -185,9 +190,10 @@ function recetasVista(datos, lista, parametros) {
   const excluir = []
   for (const receta of datos.recetas) {
     categorias.push(receta.categoria)
-    excluir.push(...alergenos(receta))
+    for (const nombre of alergenos(receta)) excluir.push(nombre)
   }
-  const etiquetas = datos.etiquetas.map(etiqueta => etiqueta.nombre)
+  const etiquetas = []
+  for (const etiqueta of datos.etiquetas) etiquetas.push(etiqueta.nombre)
 
   let campos = ''
   for (const nombre of ['categoria', 'q', 'favoritas']) {
@@ -221,7 +227,8 @@ function consejo(dato) {
 function consejosVista(datos, lista, parametros) {
   const categorias = datos.consejos.map(dato => dato.tema)
   const botones = filtros(parametros, 'tema', categorias)
-  const contenido = lista.map(consejo).join('')
+  let contenido = ''
+  for (const dato of lista) contenido += consejo(dato)
   return { temas: botones + `<div class="grid">${contenido}</div>` }
 }
 
@@ -273,9 +280,11 @@ function ingredientesReceta(receta) {
 }
 
 function otrasRecetas(recetas, receta) {
-  const otras = recetas.filter(otra =>
-    otra.categoria === receta.categoria && otra.idReceta !== receta.idReceta
-  )
+  const otras = []
+  for (const otra of recetas) {
+    if (otra.categoria !== receta.categoria) continue
+    if (otra.idReceta !== receta.idReceta) otras.push(otra)
+  }
   if (!otras.length) return ''
 
   const categoria = html(receta.categoria.toLowerCase())

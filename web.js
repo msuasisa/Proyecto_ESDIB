@@ -1,7 +1,7 @@
 const paginaActual = document.body.dataset.page
 const parametros = Object.fromEntries(new URLSearchParams(location.search))
 const servidor = document.body.hasAttribute('data-server')
-const verFavoritas = paginaActual === 'recetas' && parametros.favoritas
+const verFavoritas = paginaActual === 'recetas' && Boolean(parametros.favoritas)
 let favoritas = []
 let conectado = false
 
@@ -62,45 +62,46 @@ function prepararBuscador() {
     formulario.append(campo)
   }
 
-  if (verFavoritas) {
-    document.querySelector('h1').textContent = 'Mis favoritas'
-    document.querySelector('.pagehead p').textContent = 'Recetas guardadas en este navegador.'
+  if (verFavoritas) document.querySelector('h1').textContent = 'Mis favoritas'
+}
+
+function favoritasDelNavegador() {
+  try {
+    const guardadas = localStorage.getItem('ors-favoritas')
+    const lista = JSON.parse(guardadas)
+    if (!Array.isArray(lista)) return []
+    return lista.map(String)
+  } catch {
+    return []
   }
 }
 
 async function cargarFavoritas() {
-  if (servidor) {
-    const respuesta = await fetch('/api/favoritas')
-    if (!respuesta.ok) throw new Error()
+  if (!servidor) return favoritasDelNavegador()
 
-    const cuenta = await respuesta.json()
-    conectado = cuenta.conectado
-    if (conectado) {
-      favoritas = cuenta.favoritas.map(String)
-      if (verFavoritas) {
-        document.querySelector('.pagehead p').textContent = 'Recetas guardadas en tu cuenta.'
-      }
-      return
-    }
-  }
+  const respuesta = await fetch('/api/favoritas')
+  if (!respuesta.ok) throw new Error()
 
-  try {
-    const guardadas = localStorage.getItem('ors-favoritas')
-    const lista = JSON.parse(guardadas)
-    if (Array.isArray(lista)) favoritas = lista.map(String)
-  } catch {
-    favoritas = []
-  }
+  const cuenta = await respuesta.json()
+  conectado = cuenta.conectado
+  if (conectado) return cuenta.favoritas.map(String)
+
+  return favoritasDelNavegador()
 }
 
-function actualizarFavoritas() {
+function actualizarCorazones() {
   for (const boton of document.querySelectorAll('.like')) {
     const guardada = favoritas.includes(boton.dataset.id)
     boton.setAttribute('aria-pressed', guardada)
     boton.title = guardada ? 'Quitar de favoritas' : 'Guardar en favoritas'
   }
+  if (verFavoritas) mostrarMisFavoritas()
+}
 
-  if (!verFavoritas) return
+function mostrarMisFavoritas() {
+  const descripcion = document.querySelector('.pagehead p')
+  if (conectado) descripcion.textContent = 'Recetas guardadas en tu cuenta.'
+  else descripcion.textContent = 'Recetas guardadas en este navegador.'
 
   let total = 0
   for (const tarjeta of document.querySelectorAll('[data-receta]')) {
@@ -144,12 +145,13 @@ async function cambiarFavorita(boton) {
   try {
     if (conectado) await guardarEnCuenta(id, guardar)
 
-    const nuevas = favoritas.filter(favorita => favorita !== id)
-    if (guardar) nuevas.push(id)
-    if (!conectado) localStorage.setItem('ors-favoritas', JSON.stringify(nuevas))
+    let lista
+    if (guardar) lista = favoritas.concat(id)
+    else lista = favoritas.filter(numero => numero !== id)
 
-    favoritas = nuevas
-    actualizarFavoritas()
+    if (!conectado) localStorage.setItem('ors-favoritas', JSON.stringify(lista))
+    favoritas = lista
+    actualizarCorazones()
     const aviso = document.getElementById('error-favoritas')
     if (aviso) aviso.remove()
   } catch {
@@ -165,8 +167,8 @@ async function prepararFavoritas() {
   for (const boton of botones) boton.disabled = true
 
   try {
-    await cargarFavoritas()
-    actualizarFavoritas()
+    favoritas = await cargarFavoritas()
+    actualizarCorazones()
     for (const boton of botones) {
       boton.disabled = false
       boton.addEventListener('click', () => cambiarFavorita(boton))

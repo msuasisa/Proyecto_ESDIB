@@ -1,4 +1,4 @@
-const leerArchivo = require('./archivos')
+const { leerArchivo } = require('./archivos')
 
 function pagina(nombre, campos = {}) {
   let contenido = leerArchivo(nombre + '.html')
@@ -15,4 +15,13 @@ function pagina(nombre, campos = {}) {
   return contenido
 }
 
+function paginaReceta(ficha, titulo, rutaConId) {
+  let contenido = pagina('receta', ficha)
+  if (rutaConId) {
+    contenido = contenido.replace('<head>', '<head><base href="/">')
+  }
+  return contenido.replace('<title>Receta', () => '<title>' + titulo)
+}
+
 module.exports = pagina
+module.exports.receta = paginaReceta
