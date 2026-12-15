@@ -1,12 +1,18 @@
 const leerArchivo = require('./archivos')
 
 function pagina(nombre, campos = {}) {
-  const plantilla = leerArchivo(nombre + '.html')
-  return plantilla.replace('<body ', '<body data-server ')
-    .replace(/<script defer src="(?:datos|vistas)\.js"><\/script>\s*/g, '')
-    .replace(/<(div|p)([^>]*?)id="(\w+)"><\/\1>/g, (original, tipo, attrs, id) =>
-      Object.hasOwn(campos, id) ? '<' + tipo + attrs + 'id="' + id + '">' + campos[id] + '</' + tipo + '>' : original)
+  let contenido = leerArchivo(nombre + '.html')
+
+  contenido = contenido.replace('<body ', '<body data-server ')
+  contenido = contenido.replace('<script defer src="datos.js"></script>', '')
+  contenido = contenido.replace('<script defer src="vistas.js"></script>', '')
+
+  for (const id of Object.keys(campos)) {
+    const marca = 'id="' + id + '">'
+    contenido = contenido.replace(marca, () => marca + campos[id])
+  }
+
+  return contenido
 }
 
 module.exports = pagina
-

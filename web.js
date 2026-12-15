@@ -1,88 +1,119 @@
-const page = document.body.dataset.page
-const params = Object.fromEntries(new URLSearchParams(location.search))
+const paginaActual = document.body.dataset.page
+const parametros = Object.fromEntries(new URLSearchParams(location.search))
 const servidor = document.body.hasAttribute('data-server')
+const verFavoritas = paginaActual === 'recetas' && parametros.favoritas
+let favoritas = []
+let conectado = false
+
+function recetaLocal() {
+  const receta = buscarReceta(recetas, parametros.id || '1')
+  if (!receta) {
+    return { detalle: '<p>Receta no encontrada. <a href="recetas.html">Volver al catálogo</a></p>' }
+  }
+
+  let cantidad = Number(parametros.raciones)
+  if (!racionesValidas(cantidad)) cantidad = receta.raciones
+
+  document.title = receta.titulo + ' · Operación RS'
+  const resultado = ajustar(receta, cantidad, consejos)
+  return detalle(catalogo, resultado)
+}
 
 function vistaLocal() {
-  if (['login','register','profile'].includes(page)) {
-    location.replace('http://127.0.0.1:3031/' + page + '.html')
+  const direccion = 'http://127.0.0.1:3031/'
+  if (['login', 'register', 'profile'].includes(paginaActual)) {
+    location.replace(direccion + paginaActual + '.html')
     return
   }
-  document.querySelectorAll('.login').forEach(a => a.href = 'http://127.0.0.1:3031/profile.html')
-  let campos = {}
-  if (page === 'index') campos = inicio(catalogo)
-  if (page === 'recetas') campos = recetasVista(catalogo, filtrar(recetas, params), params)
-  if (page === 'consejos') campos = consejosVista(catalogo, consejos.filter(c => !params.tema || c.tema === params.tema), params)
-  if (page === 'receta') {
-    const receta = recetas.find(r => String(r.idReceta) === (params.id || '1'))
-    if (receta) {
-      const n = Number(params.raciones)
-      const cantidad = Number.isInteger(n) && n > 0 && n <= 100 ? n : receta.raciones
-      campos = detalle(catalogo, ajustar(receta, cantidad, consejos))
-      document.title = receta.titulo + ' · Operación RS'
-    } else {
-      campos.detalle = '<p>Receta no encontrada. <a href="recetas.html">Volver al catálogo</a></p>'
-    }
+
+  for (const enlace of document.querySelectorAll('.login')) {
+    enlace.href = direccion + 'profile.html'
   }
-  for (const [id, contenido] of Object.entries(campos)) {
-    document.getElementById(id).innerHTML = contenido
+
+  let campos = {}
+  if (paginaActual === 'index') {
+    campos = inicio(catalogo)
+  } else if (paginaActual === 'recetas') {
+    const lista = filtrar(recetas, parametros)
+    campos = recetasVista(catalogo, lista, parametros)
+  } else if (paginaActual === 'consejos') {
+    const lista = filtrarConsejos(consejos, parametros.tema)
+    campos = consejosVista(catalogo, lista, parametros)
+  } else if (paginaActual === 'receta') {
+    campos = recetaLocal()
+  }
+
+  for (const id of Object.keys(campos)) {
+    document.getElementById(id).innerHTML = campos[id]
   }
 }
 
-if (!servidor) vistaLocal()
+function prepararBuscador() {
+  const formulario = document.querySelector('.search')
+  formulario.elements.q.value = parametros.q || ''
 
-if (page === 'recetas') {
-  const form = document.querySelector('.search')
-  form.elements.q.value = params.q || ''
-  for (const key of ['categoria','etiqueta','sin','favoritas']) {
-    if (!params[key]) continue
-    const input = document.createElement('input')
-    input.type = 'hidden'
-    input.name = key
-    input.value = params[key]
-    form.append(input)
+  for (const nombre of ['categoria', 'etiqueta', 'sin', 'favoritas']) {
+    if (!parametros[nombre]) continue
+
+    const campo = document.createElement('input')
+    campo.type = 'hidden'
+    campo.name = nombre
+    campo.value = parametros[nombre]
+    formulario.append(campo)
   }
-  if (params.favoritas) {
+
+  if (verFavoritas) {
     document.querySelector('h1').textContent = 'Mis favoritas'
     document.querySelector('.pagehead p').textContent = 'Recetas guardadas en este navegador.'
   }
 }
 
-let favoritas = new Set()
-let conectado = false
-
 async function cargarFavoritas() {
   if (servidor) {
     const respuesta = await fetch('/api/favoritas')
     if (!respuesta.ok) throw new Error()
+
     const cuenta = await respuesta.json()
     conectado = cuenta.conectado
-    favoritas = new Set(cuenta.favoritas.map(String))
+    if (conectado) {
+      favoritas = cuenta.favoritas.map(String)
+      if (verFavoritas) {
+        document.querySelector('.pagehead p').textContent = 'Recetas guardadas en tu cuenta.'
+      }
+      return
+    }
   }
-  if (!conectado) {
-    try { favoritas = new Set(JSON.parse(localStorage.getItem('ors-favoritas') || '[]')) } catch {}
+
+  try {
+    const guardadas = localStorage.getItem('ors-favoritas')
+    const lista = JSON.parse(guardadas)
+    if (Array.isArray(lista)) favoritas = lista.map(String)
+  } catch {
+    favoritas = []
   }
-  if (page === 'recetas' && params.favoritas && conectado) {
-    document.querySelector('.pagehead p').textContent = 'Recetas guardadas en tu cuenta.'
-  }
-  actualizar()
 }
 
-function actualizar() {
-  document.querySelectorAll('.like').forEach(boton => {
-    const guardada = favoritas.has(boton.dataset.id)
+function actualizarFavoritas() {
+  for (const boton of document.querySelectorAll('.like')) {
+    const guardada = favoritas.includes(boton.dataset.id)
     boton.setAttribute('aria-pressed', guardada)
     boton.title = guardada ? 'Quitar de favoritas' : 'Guardar en favoritas'
-  })
-  if (page !== 'recetas' || !params.favoritas) return
+  }
+
+  if (!verFavoritas) return
+
   let total = 0
-  document.querySelectorAll('[data-receta]').forEach(card => {
-    card.hidden = !favoritas.has(card.dataset.receta)
-    if (!card.hidden) total++
-  })
-  document.querySelector('#cantidad').textContent = total + (total === 1 ? ' receta' : ' recetas')
+  for (const tarjeta of document.querySelectorAll('[data-receta]')) {
+    tarjeta.hidden = !favoritas.includes(tarjeta.dataset.receta)
+    if (!tarjeta.hidden) total++
+  }
+
+  document.querySelector('#cantidad').textContent = total === 1 ? '1 receta' : total + ' recetas'
   const aviso = document.querySelector('.empty')
   aviso.hidden = total > 0
-  if (!favoritas.size) aviso.textContent = 'Pulsa el corazón de una receta para guardarla aquí.'
+  if (favoritas.length === 0) {
+    aviso.textContent = 'Pulsa el corazón de una receta para guardarla aquí.'
+  }
 }
 
 function avisar(mensaje) {
@@ -96,26 +127,31 @@ function avisar(mensaje) {
   aviso.textContent = mensaje
 }
 
+async function guardarEnCuenta(id, guardar) {
+  const respuesta = await fetch('/api/favoritas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: Number(id), guardar })
+  })
+  if (!respuesta.ok) throw new Error()
+}
+
 async function cambiarFavorita(boton) {
   const id = boton.dataset.id
-  const guardar = !favoritas.has(id)
+  const guardar = !favoritas.includes(id)
   boton.disabled = true
+
   try {
-    if (conectado) {
-      const respuesta = await fetch('/api/favoritas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: Number(id), guardar })
-      })
-      if (!respuesta.ok) throw new Error()
-    }
-    const nuevas = new Set(favoritas)
-    if (guardar) nuevas.add(id)
-    else nuevas.delete(id)
-    if (!conectado) localStorage.setItem('ors-favoritas', JSON.stringify([...nuevas]))
+    if (conectado) await guardarEnCuenta(id, guardar)
+
+    const nuevas = favoritas.filter(favorita => favorita !== id)
+    if (guardar) nuevas.push(id)
+    if (!conectado) localStorage.setItem('ors-favoritas', JSON.stringify(nuevas))
+
     favoritas = nuevas
-    actualizar()
-    document.getElementById('error-favoritas')?.remove()
+    actualizarFavoritas()
+    const aviso = document.getElementById('error-favoritas')
+    if (aviso) aviso.remove()
   } catch {
     avisar('No se pudo guardar el cambio. Recarga la página y comprueba tu sesión.')
   } finally {
@@ -123,13 +159,23 @@ async function cambiarFavorita(boton) {
   }
 }
 
-const botones = document.querySelectorAll('.like')
-if (botones.length || params.favoritas) {
-  botones.forEach(boton => {
-    boton.disabled = true
-    boton.addEventListener('click', () => cambiarFavorita(boton))
-  })
-  cargarFavoritas()
-    .then(() => botones.forEach(boton => boton.disabled = false))
-    .catch(() => avisar('No se han podido cargar tus favoritas. Recarga la página.'))
+async function prepararFavoritas() {
+  const botones = document.querySelectorAll('.like')
+  if (!botones.length && !verFavoritas) return
+  for (const boton of botones) boton.disabled = true
+
+  try {
+    await cargarFavoritas()
+    actualizarFavoritas()
+    for (const boton of botones) {
+      boton.disabled = false
+      boton.addEventListener('click', () => cambiarFavorita(boton))
+    }
+  } catch {
+    avisar('No se han podido cargar tus favoritas. Recarga la página.')
+  }
 }
+
+if (!servidor) vistaLocal()
+if (paginaActual === 'recetas') prepararBuscador()
+prepararFavoritas()

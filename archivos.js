@@ -1,16 +1,19 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-const publicacion = new Map()
+const produccion = process.env.WEBSITE_SITE_NAME || process.env.NODE_ENV === 'production'
+const archivos = {}
 
 function leerArchivo(nombre) {
-  return publicacion.get(nombre) ?? fs.readFileSync(path.join(__dirname, nombre), 'utf8')
+  if (Object.hasOwn(archivos, nombre)) return archivos[nombre]
+  return fs.readFileSync(path.join(__dirname, nombre), 'utf8')
 }
 
-if (process.env.WEBSITE_SITE_NAME || process.env.NODE_ENV === 'production') {
-  const paginas = fs.readdirSync(__dirname).filter(nombre => nombre.endsWith('.html'))
-  for (const nombre of [...paginas, 'styles.css', 'web.js']) {
-    publicacion.set(nombre, leerArchivo(nombre))
+if (produccion) {
+  for (const nombre of fs.readdirSync(__dirname)) {
+    if (nombre.endsWith('.html') || nombre === 'styles.css' || nombre === 'web.js') {
+      archivos[nombre] = leerArchivo(nombre)
+    }
   }
 }
 
